@@ -75,7 +75,7 @@ class MainActivity : Activity() {
             "📱  DISPLAY",
             "Checking supported refresh rate..."
         ).also {
-            info = it.getChildAt(1) as TextView
+            info = it.getChildAt(2) as TextView
         })
 
         content.addView(space(12))
