@@ -14,7 +14,12 @@ class MainActivity : Activity() {
     private val bg = Color.rgb(12, 14, 18)
     private val card = Color.rgb(25, 29, 36)
     private val green = Color.rgb(75, 220, 155)
-    private lateinit var info: TextView
+
+    private lateinit var ramText: TextView
+    private lateinit var cpuText: TextView
+    private lateinit var networkText: TextView
+    private lateinit var tempText: TextView
+    private lateinit var displayText: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -22,129 +27,114 @@ class MainActivity : Activity() {
         window.statusBarColor = bg
         window.navigationBarColor = bg
 
-        val root = LinearLayout(this).apply {
+        val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            setPadding(20.dp(), 24.dp(), 20.dp(), 24.dp())
             setBackgroundColor(bg)
-            setPadding(20.dp(), 24.dp(), 20.dp(), 20.dp())
         }
 
         val scroll = ScrollView(this)
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-        }
+        content.addView(label("GAME BOOSTER", 28f, Color.WHITE, true))
+        content.addView(label("DEVICE PERFORMANCE CENTER", 12f, green, true))
+        content.addView(space(24))
 
-        content.addView(text(
-            "GAME BOOSTER",
-            28f, Color.WHITE, true
+        content.addView(label("Your Device", 22f, Color.WHITE, true))
+        content.addView(label(
+            "Hardware and network monitoring",
+            13f, Color.LTGRAY
         ))
+        content.addView(space(18))
 
-        content.addView(text(
-            "SMART GAMING PERFORMANCE",
-            12f, green, true
-        ))
-
-        content.addView(space(28))
-
-        content.addView(text(
-            "Welcome Gamer",
-            22f, Color.WHITE, true
-        ))
-
-        content.addView(text(
-            "Your device performance dashboard",
-            14f, Color.LTGRAY
-        ))
+        ramText = addCard(content, "MEMORY (RAM)")
+        cpuText = addCard(content, "PROCESSOR (CPU)")
+        displayText = addCard(content, "DISPLAY")
+        networkText = addCard(content, "NETWORK")
+        tempText = addCard(content, "BATTERY TEMPERATURE")
 
         content.addView(space(20))
 
-        content.addView(cardView(
-            "⚡  PERFORMANCE",
-            "Monitor your device performance"
-        ))
-
-        content.addView(space(12))
-
-        content.addView(cardView(
-            "🎮  GAME LAUNCHER",
-            "Free Fire • BGMI • All Games"
-        ))
-
-        content.addView(space(12))
-
-        content.addView(cardView(
-            "📱  DISPLAY",
-            "Checking supported refresh rate..."
-        ).also {
-            info = it.getChildAt(2) as TextView
-        })
-
-        content.addView(space(12))
-
-        content.addView(cardView(
-            "🌐  NETWORK",
-            "Network monitoring coming soon"
-        ))
-
-        content.addView(space(12))
-
-        content.addView(cardView(
-            "🌡️  TEMPERATURE",
-            "Device temperature monitoring"
-        ))
-
-        content.addView(space(24))
-
-        val checkButton = Button(this).apply {
-            text = "CHECK DEVICE"
+        val refresh = Button(this).apply {
+            text = "REFRESH DEVICE STATUS"
             setTextColor(Color.BLACK)
             setBackgroundColor(green)
-            textSize = 15f
-            setOnClickListener {
-                checkDisplay()
-            }
+            setOnClickListener { updateDashboard() }
         }
 
-        content.addView(checkButton)
-
+        content.addView(refresh)
         content.addView(space(18))
-
-        content.addView(text(
-            "Lightweight • Native Android • Smooth UI",
+        content.addView(label(
+            "Lightweight • Native Android",
             12f, Color.GRAY
         ))
 
         scroll.addView(content)
-        root.addView(scroll)
-        setContentView(root)
+        setContentView(scroll)
 
-        checkDisplay()
+        updateDashboard()
     }
 
-    private fun cardView(
-        heading: String,
-        description: String
-    ): LinearLayout {
+    private fun addCard(
+        parent: LinearLayout,
+        heading: String
+    ): TextView {
 
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(18.dp(), 18.dp(), 18.dp(), 18.dp())
+            setPadding(16.dp(), 16.dp(), 16.dp(), 16.dp())
             setBackgroundColor(card)
         }
 
-        box.addView(text(
-            heading, 17f, green, true
-        ))
+        box.addView(label(heading, 15f, green, true))
+
+        val value = label(
+            "Reading...",
+            14f, Color.WHITE
+        )
 
         box.addView(space(8))
+        box.addView(value)
+        parent.addView(box)
+        parent.addView(space(12))
 
-        box.addView(text(
-            description, 13f, Color.LTGRAY
-        ))
-
-        return box
+        return value
     }
 
-    private fun text(
+    private fun updateDashboard() {
+
+        val ram = DeviceMonitor.getRamInfo(this)
+        ramText.text = "Total: ${ram.totalRam} MB\n" +
+            "Used: ${ram.usedRam} MB\n" +
+            "Available: ${ram.availableRam} MB"
+
+        val cpu = CpuMonitor.getCpuInfo()
+        cpuText.text = "CPU cores: ${cpu.cores}\n" +
+            "Frequency: ${
+                if (cpu.frequencyMHz > 0)
+                    "${cpu.frequencyMHz} MHz"
+                else "Unavailable"
+            }"
+
+        val hz = windowManager.defaultDisplay.refreshRate
+        displayText.text = "Display refresh rate: %.0f Hz".format(hz)
+
+        val network = NetworkMonitor.getNetworkInfo(this)
+        networkText.text =
+            "Connection: ${network.connectionType}\n" +
+            "Internet: ${
+                if (network.internetAvailable) "Available"
+                else "Not validated"
+            }\n" +
+            "Metered: ${network.metered}"
+
+        val temp = TemperatureMonitor.getTemperature(this)
+        tempText.text = if (temp.isAvailable) {
+            "Battery temperature: ${temp.batteryTemperature} °C"
+        } else {
+            "Temperature unavailable"
+        }
+    }
+
+    private fun label(
         value: String,
         size: Float,
         color: Int,
@@ -154,9 +144,7 @@ class MainActivity : Activity() {
             text = value
             textSize = size
             setTextColor(color)
-            if (bold) {
-                setTypeface(null, Typeface.BOLD)
-            }
+            if (bold) setTypeface(null, Typeface.BOLD)
         }
     }
 
@@ -166,11 +154,6 @@ class MainActivity : Activity() {
                 1, height.dp()
             )
         }
-    }
-
-    private fun checkDisplay() {
-        val hz = windowManager.defaultDisplay.refreshRate
-        info.text = "Current display refresh rate: %.0f Hz".format(hz)
     }
 
     private fun Int.dp(): Int =
